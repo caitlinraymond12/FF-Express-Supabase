@@ -1,4 +1,31 @@
 <div class="dashboard-charts">
+  <section class="age-country-highlights" aria-labelledby="age-country-highlights-heading">
+    <div class="age-country-highlights-header">
+      <h2 id="age-country-highlights-heading">Most visited and most wanted</h2>
+      <div class="map-mode-toggle age-group-toggle" role="group" aria-label="Filter country highlights by age group">
+        <button type="button" class="age-group-button age-group-button-active" data-highlight-age-group="all" aria-pressed="true">All ages</button>
+        <button type="button" class="age-group-button" data-highlight-age-group="0-17" aria-pressed="false">0-17</button>
+        <button type="button" class="age-group-button" data-highlight-age-group="18-34" aria-pressed="false">18-34</button>
+        <button type="button" class="age-group-button" data-highlight-age-group="35-64" aria-pressed="false">35-64</button>
+        <button type="button" class="age-group-button" data-highlight-age-group="65+" aria-pressed="false">65+</button>
+      </div>
+    </div>
+    <div class="age-country-highlights-grid" aria-live="polite">
+      <article class="age-country-highlight">
+        <p class="age-country-highlight-label">Most visited</p>
+        <h3 id="highlight-most-visited-name"></h3>
+        <img id="highlight-most-visited-flag" class="age-country-highlight-flag" alt="" hidden>
+        <p id="highlight-most-visited-flag-status" class="age-country-highlight-flag-status" role="status" hidden></p>
+      </article>
+      <article class="age-country-highlight age-country-highlight-wanted">
+        <p class="age-country-highlight-label">Most wanted</p>
+        <h3 id="highlight-most-wanted-name"></h3>
+        <img id="highlight-most-wanted-flag" class="age-country-highlight-flag" alt="" hidden>
+        <p id="highlight-most-wanted-flag-status" class="age-country-highlight-flag-status" role="status" hidden></p>
+      </article>
+    </div>
+  </section>
+
   <section class="dashboard-chart">
     <h2>Top 5 visited countries</h2>
     <p id="no-country-visits" hidden>No country visits have been recorded yet.</p>
@@ -32,6 +59,90 @@
     const ageGroupNames = ['0-17', '18-34', '35-64', '65+'];
     const ageGroupColors = ['#87B2CC', '#6298BC', '#0B658D', '#144361'];
     const wantedColors = ['#dfb989', '#c99467', '#b57852', '#925535'];
+    const highlightAgeGroupButtons = Array.from(
+      document.querySelectorAll('[data-highlight-age-group]')
+    );
+    let activeHighlightAgeGroup = 'all';
+    const highlightSettings = [
+      {
+        countProperty: 'visits',
+        ageGroupProperty: 'ageGroups',
+        nameElement: document.getElementById('highlight-most-visited-name'),
+        flagElement: document.getElementById('highlight-most-visited-flag'),
+        flagStatusElement: document.getElementById('highlight-most-visited-flag-status'),
+        emptyMessage: 'No visits recorded for this age group.'
+      },
+      {
+        countProperty: 'wants',
+        ageGroupProperty: 'wantedAgeGroups',
+        nameElement: document.getElementById('highlight-most-wanted-name'),
+        flagElement: document.getElementById('highlight-most-wanted-flag'),
+        flagStatusElement: document.getElementById('highlight-most-wanted-flag-status'),
+        emptyMessage: 'No wanted destinations recorded for this age group.'
+      }
+    ];
+    function updateAgeCountryHighlights() {
+      for (const setting of highlightSettings) {
+        const topCountry = countryData
+          .map(country => ({
+            code: country.code,
+            name: country.name,
+            count: activeHighlightAgeGroup === 'all'
+              ? country[setting.countProperty]
+              : country[setting.ageGroupProperty][activeHighlightAgeGroup]
+          }))
+          .filter(country => country.count > 0)
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0];
+
+        if (!topCountry) {
+          setting.nameElement.textContent = setting.emptyMessage;
+          setting.flagElement.dataset.countryCode = '';
+          setting.flagElement.hidden = true;
+          setting.flagStatusElement.hidden = true;
+          continue;
+        }
+
+        setting.nameElement.textContent = topCountry.name;
+        setting.flagElement.hidden = true;
+        setting.flagStatusElement.hidden = true;
+        setting.flagElement.dataset.countryCode = topCountry.code;
+        setting.flagElement.alt = 'Flag of ' + topCountry.name;
+        if (!/^[A-Z]{3}$/.test(topCountry.code || '')) {
+          setting.flagStatusElement.textContent = 'Flag could not be loaded.';
+          setting.flagStatusElement.hidden = false;
+          console.error('Invalid country code for dashboard highlight flag.');
+          continue;
+        }
+
+        setting.flagElement.onload = function () {
+          if (setting.flagElement.dataset.countryCode === topCountry.code) {
+            setting.flagElement.hidden = false;
+          }
+        };
+        setting.flagElement.onerror = function () {
+          if (setting.flagElement.dataset.countryCode !== topCountry.code) {
+            return;
+          }
+          setting.flagStatusElement.textContent = 'Flag could not be loaded.';
+          setting.flagStatusElement.hidden = false;
+          console.error('Unable to load the flag for country ' + topCountry.code + '.');
+        };
+        setting.flagElement.src = '/images/flags/' + topCountry.code.toLowerCase() + '.svg';
+      }
+
+      for (const button of highlightAgeGroupButtons) {
+        const selected = button.dataset.highlightAgeGroup === activeHighlightAgeGroup;
+        button.setAttribute('aria-pressed', String(selected));
+        button.classList.toggle('age-group-button-active', selected);
+      }
+    }
+    for (const button of highlightAgeGroupButtons) {
+      button.addEventListener('click', function () {
+        activeHighlightAgeGroup = button.dataset.highlightAgeGroup;
+        updateAgeCountryHighlights();
+      });
+    }
+    updateAgeCountryHighlights();
     const topCountries = countryData
       .filter(country => country.visits > 0)
       .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name))

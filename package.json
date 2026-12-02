@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "scripts": {
     "start": "node app.js",
+    "unsplash:fetch": "node scripts/fetch-unsplash-country-images.js",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

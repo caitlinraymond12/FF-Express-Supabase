@@ -1,0 +1,314 @@
+<section class="world-map-section global-dashboard-map" id="global-map-section" aria-labelledby="global-map-heading">
+  <h2 id="global-map-heading">Visited and wanted countries</h2>
+  <p>View all the countries people in your community have visited and all the countries they want to visit!</p>
+  <div class="map-mode-toggle" role="group" aria-label="Map data to display">
+    <button type="button" class="map-mode-button map-mode-button-active" data-global-map-mode="visited" aria-pressed="true">Visited</button>
+    <button type="button" class="map-mode-button" data-global-map-mode="wanted" aria-pressed="false">Want to visit</button>
+  </div>
+  <div class="world-map-layout">
+    <div class="world-map-main">
+      <div class="world-map-container">
+        <svg id="global-world-map" viewBox="0 0 1000 500" role="img" aria-label="World map showing countries people have visited">
+          <g id="global-world-map-layer"></g>
+        </svg>
+      </div>
+      <div class="map-legend" aria-label="People count for the selected map">
+        <span>0 people</span>
+        <span id="global-map-legend-gradient"></span>
+        <span id="global-map-legend-maximum">0 people</span>
+      </div>
+      <p id="global-map-status" class="map-status" role="status"></p>
+      <small>Map boundaries: Natural Earth (public domain).</small>
+    </div>
+    <aside class="country-facts-panel" aria-live="polite" aria-label="Country facts">
+      <div class="country-facts-placeholder" id="global-map-placeholder">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <circle cx="24" cy="24" r="19"></circle>
+          <ellipse cx="24" cy="24" rx="8" ry="19"></ellipse>
+          <path d="M5 24h38M9 14h30M9 34h30"></path>
+        </svg>
+        <p>Focus or hover over a country to see its community totals.</p>
+      </div>
+      <h3 id="global-map-country-name" hidden></h3>
+      <p id="global-map-country-status" hidden></p>
+      <dl id="global-map-country-facts"></dl>
+      <small class="country-facts-note" id="global-map-country-note" hidden>Area is estimated from map boundaries. Population is an estimate.</small>
+    </aside>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script>
+  (function () {
+    if (!window.d3) {
+      document.getElementById('global-map-status').textContent =
+        'The map renderer could not be loaded. Check your connection and refresh.';
+      console.error('D3 could not be loaded from its CDN.');
+      return;
+    }
+
+    const d3 = window.d3;
+    const countries = {{{countryCountsJSON}}};
+    const countriesByCode = new Map(countries.map(country => [country.code, country]));
+    const map = d3.select('#global-world-map');
+    const mapLayer = d3.select('#global-world-map-layer');
+    const mapStatus = document.getElementById('global-map-status');
+    const mapHeading = document.getElementById('global-map-heading');
+    const maximumLabel = document.getElementById('global-map-legend-maximum');
+    const legendGradient = document.getElementById('global-map-legend-gradient');
+    const countryName = document.getElementById('global-map-country-name');
+    const countryStatus = document.getElementById('global-map-country-status');
+    const countryFactsList = document.getElementById('global-map-country-facts');
+    const countryFactsNote = document.getElementById('global-map-country-note');
+    const placeholder = document.getElementById('global-map-placeholder');
+    const mapSection = document.getElementById('global-map-section');
+    const buttons = Array.from(document.querySelectorAll('[data-global-map-mode]'));
+    const modeSettings = {
+      visited: {
+        countProperty: 'visits',
+        ariaLabel: 'World map showing countries people have visited',
+        colorStart: '#87B2CC',
+        colorEnd: '#144361',
+        verb: 'visited'
+      },
+      wanted: {
+        countProperty: 'wants',
+        ariaLabel: 'World map showing countries people want to visit',
+        colorStart: '#dfb989',
+        colorEnd: '#925535',
+        verb: 'want to visit'
+      }
+    };
+    let activeMode = 'visited';
+    let mapPaths = null;
+    let colorScale = null;
+    let activeFeature = null;
+    let countryFactsByCode = null;
+    let countryFactsLoadError = false;
+
+    function getCountryCode(feature) {
+      const properties = feature.properties || {};
+      return [properties.ISO_A3, properties.ADM0_A3, properties.SOV_A3]
+        .find(code => countriesByCode.has(code)) || null;
+    }
+
+    function getCountryCount(feature) {
+      const country = countriesByCode.get(feature.countryCode);
+      return country ? country[modeSettings[activeMode].countProperty] || 0 : 0;
+    }
+
+    function hideCountryFacts() {
+      activeFeature = null;
+      placeholder.hidden = false;
+      countryName.textContent = '';
+      countryName.hidden = true;
+      countryStatus.textContent = '';
+      countryStatus.hidden = true;
+      countryFactsList.replaceChildren();
+      countryFactsNote.hidden = true;
+    }
+
+    function renderCountryFacts(feature) {
+      if (!feature || !feature.countryCode) {
+        return;
+      }
+
+      activeFeature = feature;
+      placeholder.hidden = true;
+      const country = countriesByCode.get(feature.countryCode);
+      countryName.textContent = country.name;
+      countryName.hidden = false;
+      countryStatus.hidden = false;
+      countryFactsList.replaceChildren();
+
+      if (countryFactsByCode === null) {
+        countryStatus.textContent = 'Loading country facts...';
+        return;
+      }
+
+      if (countryFactsLoadError) {
+        countryStatus.textContent = 'Country facts could not be loaded. Refresh the page to try again.';
+        return;
+      }
+
+      const facts = countryFactsByCode[feature.countryCode];
+      if (!facts) {
+        countryStatus.textContent = 'Facts for this country are not available.';
+        return;
+      }
+
+      countryStatus.textContent = '';
+      countryFactsNote.hidden = false;
+      const properties = feature.properties || {};
+      const continent = properties.CONTINENT === 'Seven seas (open ocean)'
+        ? properties.REGION_UN
+        : properties.CONTINENT;
+
+      function addFact(label, value) {
+        if (!value) {
+          return;
+        }
+
+        const term = document.createElement('dt');
+        term.textContent = label;
+        const description = document.createElement('dd');
+        description.textContent = value;
+        countryFactsList.append(term, description);
+      }
+
+      const population = Number(properties.POP_EST);
+      const area = d3.geoArea(feature) * Math.pow(6371.0088, 2);
+      addFact('Capital', facts.capital);
+      addFact('Continent', continent);
+      addFact(
+        'Population estimate',
+        Number.isFinite(population) && population > 0
+          ? Math.round(population).toLocaleString() +
+            (properties.POP_YEAR ? ' (' + properties.POP_YEAR + ')' : '')
+          : ''
+      );
+      addFact(
+        'Approx. area',
+        Number.isFinite(area) && area > 0 ? Math.round(area).toLocaleString() + ' km²' : ''
+      );
+      addFact('Native name', facts.nativeName);
+      addFact('Languages', facts.languages.join(', '));
+      addFact('Currencies', facts.currencies.join(', '));
+      addFact(
+        'People who visited',
+        country.visits.toLocaleString() + (country.visits === 1 ? ' person' : ' people')
+      );
+      addFact(
+        'People who want to visit',
+        (country.wants || 0).toLocaleString() +
+          (country.wants === 1 ? ' person' : ' people')
+      );
+    }
+
+    function updateMap() {
+      const settings = modeSettings[activeMode];
+      const maximum = Math.max(
+        0,
+        ...countries.map(country => country[settings.countProperty] || 0)
+      );
+      mapHeading.textContent = settings.heading;
+      map.attr('aria-label', settings.ariaLabel);
+      maximumLabel.textContent = maximum + (maximum === 1 ? ' person' : ' people');
+      for (const button of buttons) {
+        const selected = button.dataset.globalMapMode === activeMode;
+        button.setAttribute('aria-pressed', String(selected));
+        button.classList.toggle('map-mode-button-active', selected);
+      }
+
+      if (!colorScale) {
+        return;
+      }
+      colorScale
+        .domain([1, Math.max(1, maximum)])
+        .interpolator(d3.interpolateRgb(settings.colorStart, settings.colorEnd));
+      legendGradient.style.background = maximum
+        ? 'linear-gradient(to right, ' + colorScale(1) + ', ' + colorScale(maximum) + ')'
+        : '#d5ddce';
+      if (mapPaths) {
+        mapPaths.attr('fill', feature => {
+          const count = getCountryCount(feature);
+          return count > 0 ? colorScale(count) : '#d5ddce';
+        });
+      }
+      renderCountryFacts(activeFeature);
+    }
+
+    for (const button of buttons) {
+      button.addEventListener('click', function () {
+        activeMode = button.dataset.globalMapMode;
+        updateMap();
+      });
+    }
+
+    colorScale = d3.scaleSequential().domain([1, 1]);
+    updateMap();
+    mapSection.addEventListener('pointerleave', hideCountryFacts);
+    fetch('/country-facts.json')
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('Country facts request failed with status ' + response.status);
+        }
+        return response.json();
+      })
+      .then(function (facts) {
+        countryFactsByCode = facts;
+        if (activeFeature) {
+          renderCountryFacts(activeFeature);
+        }
+      })
+      .catch(function (error) {
+        countryFactsByCode = {};
+        countryFactsLoadError = true;
+        if (activeFeature) {
+          renderCountryFacts(activeFeature);
+        }
+        console.error('Unable to load local country facts.', error);
+      });
+
+    fetch('/countries.geojson')
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('Country map request failed with status ' + response.status);
+        }
+        return response.json();
+      })
+      .then(function (world) {
+        const features = world.features
+          .map(function (feature) {
+            return Object.assign({}, feature, { countryCode: getCountryCode(feature) });
+          })
+          .filter(feature => feature.countryCode || feature.properties.ADM0_A3 === 'ATA');
+        if (!features.length) {
+          throw new Error('No map shapes matched the country catalog.');
+        }
+
+        const collection = { type: 'FeatureCollection', features: features };
+        const projection = d3.geoNaturalEarth1()
+          .fitExtent([[8, 8], [992, 492]], collection);
+        const path = d3.geoPath(projection);
+        mapPaths = mapLayer.selectAll('path')
+          .data(features)
+          .join('path')
+          .attr('class', feature => feature.countryCode
+            ? 'country-shape'
+            : 'country-shape country-shape-unavailable')
+          .attr('tabindex', feature => feature.countryCode ? 0 : null)
+          .attr('role', feature => feature.countryCode ? 'img' : null)
+          .attr('aria-label', function (feature) {
+            if (!feature.countryCode) {
+              return 'Antarctica is not available in the country catalog.';
+            }
+            const country = countriesByCode.get(feature.countryCode);
+            return country.name + ': ' + country.visits + ' people have visited; ' +
+              country.wants + ' people want to visit.';
+          })
+          .attr('d', path)
+          .attr('stroke', feature => feature.properties.ADM0_A3 === 'ATA' ? '#657257' : '#fbf8f0')
+          .attr('stroke-width', feature => feature.properties.ADM0_A3 === 'ATA' ? 0.8 : 0.4)
+          .on('pointerenter focus', function (event, feature) {
+            if (feature.countryCode) {
+              activeFeature = feature;
+              renderCountryFacts(feature);
+            }
+          });
+        mapPaths.append('title').text(function (feature) {
+          if (!feature.countryCode) {
+            return 'Antarctica';
+          }
+          const country = countriesByCode.get(feature.countryCode);
+          return country.name + ': ' + country.visits + ' visits, ' + country.wants + ' wanted selections';
+        });
+
+        updateMap();
+      })
+      .catch(function (error) {
+        mapStatus.textContent = 'The map could not be loaded. Refresh the page to try again.';
+        console.error('Unable to render the global country map.', error);
+      });
+  })();
+</script>

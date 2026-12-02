@@ -1,3 +1,23 @@
 <header>
-  <h1>Add Your Countries!</h1>
+  <div class="site-header-top">
+    <a class="site-title" href="/">Around the World</a>
+    {{#if currentUser}}
+      <form class="site-logout" action="/logout" method="post">
+        <button type="submit">Log out</button>
+      </form>
+    {{/if}}
+  </div>
+  <nav class="site-navigation" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/dashboard">Global dashboard</a>
+    {{#if currentUser}}
+      <a href="/personal-dashboard">Personal dashboard</a>
+      <a href="/account">Add countries</a>
+      <a href="/account/settings">Account</a>
+    {{else}}
+      <a href="/login">Personal dashboard</a>
+      <a href="/login">Add countries</a>
+      <a href="/login">Account</a>
+    {{/if}}
+  </nav>
 </header>

@@ -1,0 +1,82 @@
+<section class="account-settings" aria-labelledby="account-settings-heading">
+  <h1 id="account-settings-heading">Account</h1>
+  <p>Update your profile details or change your password.</p>
+  {{#if accountNotice}}
+    <p class="account-notice" role="status">{{accountNotice}}</p>
+  {{/if}}
+  {{#if authMessage}}
+    <p class="home-auth-message" role="alert">{{authMessage}}</p>
+  {{/if}}
+
+  <div class="account-settings-grid">
+    <section class="account-settings-card" aria-labelledby="profile-settings-heading">
+      <h2 id="profile-settings-heading">Profile details</h2>
+      <form action="/account/settings/profile" method="post">
+        <label for="account-name">Name</label>
+        <input
+          id="account-name"
+          name="name"
+          type="text"
+          maxlength="80"
+          autocomplete="name"
+          value="{{person.name}}"
+          required>
+
+        <label for="account-email">Email</label>
+        <input
+          id="account-email"
+          name="email"
+          type="email"
+          maxlength="254"
+          autocomplete="email"
+          value="{{person.email}}"
+          required>
+
+        <label for="account-birth-date">Birthday (optional)</label>
+        <input
+          id="account-birth-date"
+          name="birthDate"
+          type="date"
+          max="{{today}}"
+          autocomplete="bday"
+          value="{{birthDateValue}}">
+        <p>Current age: {{person.age}}. Your age is calculated from your birthday when one is provided.</p>
+
+        <button type="submit">Save profile</button>
+      </form>
+    </section>
+
+    <section class="account-settings-card" aria-labelledby="password-settings-heading">
+      <h2 id="password-settings-heading">Change password</h2>
+      <form action="/account/settings/password" method="post">
+        <label for="current-password">Current password</label>
+        <input
+          id="current-password"
+          name="currentPassword"
+          type="password"
+          autocomplete="current-password"
+          required>
+
+        <label for="new-password">New password</label>
+        <input
+          id="new-password"
+          name="newPassword"
+          type="password"
+          maxlength="200"
+          autocomplete="new-password"
+          required>
+
+        <label for="confirm-password">Confirm new password</label>
+        <input
+          id="confirm-password"
+          name="confirmPassword"
+          type="password"
+          maxlength="200"
+          autocomplete="new-password"
+          required>
+
+        <button type="submit">Change password</button>
+      </form>
+    </section>
+  </div>
+</section>

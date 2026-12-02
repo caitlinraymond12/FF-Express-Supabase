@@ -67,8 +67,8 @@
     const totalCountries = countryData.length;
     const countryMilestones = [
       { title: 'First Steps', threshold: 1 },
+      { title: '5 Countries', threshold: 5 },
       { title: '10 Countries', threshold: 10 },
-      { title: '15 Countries', threshold: 15 },
       { title: '25 Countries', threshold: 25 },
       { title: '50 Countries', threshold: 50 },
       { title: '100 Countries', threshold: 100 }
@@ -80,7 +80,7 @@
         milestone.title,
         milestone.threshold === 1
           ? 'Record your first country visit.'
-          : 'Visit ' + milestone.threshold + ` different countries.',
+          : 'Visit ' + milestone.threshold + ' different countries.',
         unlocked ? 'unlocked' : 'locked',
         Math.min(visitedCountries, milestone.threshold) + ' / ' +
           milestone.threshold + ' ' + (milestone.threshold === 1 ? 'country' : 'countries')

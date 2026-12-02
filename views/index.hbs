@@ -1,19 +1,34 @@
 
-{{#if submitted}}
-  <section class="welcome-section" aria-labelledby="welcome-heading">
-    <h2 id="welcome-heading">Welcome, {{person.name}}!</h2>
-    <p>Your response has been saved. Visit your personalized dashboard any time.</p>
-    <a class="personal-dashboard-link" href="/dashboard/{{person.dashboardToken}}">Open your dashboard</a>
-    <p class="refresh-hint">To submit another response, refresh this page.</p>
+{{#if editCountries}}
+  <section class="account-intro" id="add-countries" aria-labelledby="account-heading">
+    <h1 id="account-heading">Add countries</h1>
+    <p>Add or update your countries.</p>
+    {{#if accountNotice}}
+      <p class="account-notice" id="account-notice" role="status">{{accountNotice}}</p>
+      <script>
+        window.setTimeout(function () {
+          const notice = document.getElementById('account-notice');
+          if (notice) {
+            notice.remove();
+          }
+        }, 2000);
+      </script>
+    {{/if}}
+    {{#if authMessage}}<p class="home-auth-message" role="alert">{{authMessage}}</p>{{/if}}
   </section>
 {{/if}}
 
-<form id="country-form" action="/" method="post" {{#if submitted}}hidden{{/if}}>
+<form
+  id="country-form"
+  action="{{#if editCountries}}/countries{{else}}/{{/if}}"
+  method="post"
+  {{#unless editCountries}}{{#if submitted}}hidden{{/if}}{{/unless}}>
   <div class="form-row">
+    {{#unless editCountries}}
     <div class="form-row-person">
       <div class="form-field">
         <label for="name">Name</label>
-        <input type="text" id="name" name="name" required>
+        <input type="text" id="name" name="name" maxlength="80" value="{{person.name}}" required>
       </div>
 
       <div class="form-field age-picker" id="age-picker">
@@ -26,6 +41,7 @@
             min="0"
             max="100"
             step="1"
+            value="{{person.age}}"
             aria-controls="age-options"
             aria-expanded="false"
             required>
@@ -38,6 +54,7 @@
         </div>
       </div>
     </div>
+    {{/unless}}
 
     <div class="form-row-countries">
       <div class="form-field country-picker" id="visited-country-picker">
@@ -53,9 +70,22 @@
               aria-expanded="false">
           </div>
           <div id="visited-country-options" class="country-options" role="group" aria-label="Countries visited options" hidden>
+            <div class="country-continent-filter">
+              <label for="visited-country-continent">Continent</label>
+              <select id="visited-country-continent" aria-label="Filter visited countries by continent" disabled>
+                <option value="">All continents</option>
+                <option value="Africa">Africa</option>
+                <option value="Asia">Asia</option>
+                <option value="Europe">Europe</option>
+                <option value="North America">North America</option>
+                <option value="Oceania">Oceania</option>
+                <option value="South America">South America</option>
+                <option value="Antarctica">Antarctica</option>
+              </select>
+            </div>
             {{#each countries}}
               <div class="country-option" data-country-name="{{this.name}}">
-                <input type="checkbox" name="visitedCountryCodes" value="{{this.code}}" data-country-name="{{this.name}}" aria-label="Select {{this.name}} as visited">
+                <input type="checkbox" name="visitedCountryCodes" value="{{this.code}}" data-country-name="{{this.name}}" aria-label="Select {{this.name}} as visited" {{#if this.isVisited}}checked{{/if}}>
                 <span>{{this.name}}</span>
               </div>
             {{else}}
@@ -79,9 +109,22 @@
               aria-expanded="false">
           </div>
           <div id="wanted-country-options" class="country-options" role="group" aria-label="Want to visit country options" hidden>
+            <div class="country-continent-filter">
+              <label for="wanted-country-continent">Continent</label>
+              <select id="wanted-country-continent" aria-label="Filter countries to visit by continent" disabled>
+                <option value="">All continents</option>
+                <option value="Africa">Africa</option>
+                <option value="Asia">Asia</option>
+                <option value="Europe">Europe</option>
+                <option value="North America">North America</option>
+                <option value="Oceania">Oceania</option>
+                <option value="South America">South America</option>
+                <option value="Antarctica">Antarctica</option>
+              </select>
+            </div>
             {{#each countries}}
               <div class="country-option" data-country-name="{{this.name}}">
-                <input type="checkbox" name="wantedCountryCodes" value="{{this.code}}" data-country-name="{{this.name}}" aria-label="Select {{this.name}} as a place to visit">
+                <input type="checkbox" name="wantedCountryCodes" value="{{this.code}}" data-country-name="{{this.name}}" aria-label="Select {{this.name}} as a place to visit" {{#if this.isWanted}}checked{{/if}}>
                 <span>{{this.name}}</span>
               </div>
             {{else}}
@@ -94,24 +137,10 @@
     </div>
   </div>
 
-  <button type="submit" {{#unless countries.length}}disabled{{/unless}}>Submit</button>
+  <button type="submit" {{#unless editCountries}}{{#unless countries.length}}disabled{{/unless}}{{/unless}}>
+    {{#if editCountries}}Save changes{{else}}Submit{{/if}}
+  </button>
 </form>
-
-{{#if submitted}}
-  <script>
-    (function () {
-      const performance = window.performance;
-      if (!performance || typeof performance.getEntriesByType !== 'function') {
-        return;
-      }
-
-      const navigation = performance.getEntriesByType('navigation')[0];
-      if (navigation && navigation.type === 'reload') {
-        document.getElementById('country-form').hidden = false;
-      }
-    })();
-  </script>
-{{/if}}
 
 <section class="world-map-section" id="world-map-section" aria-labelledby="world-map-heading">
   <h2 id="world-map-heading">Countries visited</h2>
@@ -132,7 +161,7 @@
         <span id="map-legend-maximum">0 people</span>
       </div>
       <p id="map-status" class="map-status" role="status"></p>
-      <small>Click a country to add it to the active list. Map boundaries: Natural Earth (public domain).</small>
+      <small>Map boundaries: Natural Earth (public domain).</small>
     </div>
     <aside class="country-facts-panel" id="country-facts-panel" aria-live="polite" aria-label="Country facts">
       <div class="country-facts-placeholder" id="country-facts-placeholder">
@@ -151,8 +180,122 @@
   </div>
 </section>
 
+{{#unless addCountriesPage}}
+  <nav class="dashboard-navigation" aria-label="Dashboards">
+    <button
+      type="button"
+      class="dashboard-navigation-button"
+      id="global-dashboard-button"
+      data-dashboard-toggle="global"
+      aria-controls="global-dashboard-view"
+      aria-pressed="true">Global dashboard</button>
+    <button
+      type="button"
+      class="dashboard-navigation-button"
+      id="personal-dashboard-button"
+      data-dashboard-toggle="personal"
+      {{#if submitted}}aria-controls="personal-dashboard-view"{{/if}}
+      aria-pressed="false"
+      data-dashboard-url="{{#if authenticated}}/account{{else}}{{#if submitted}}/dashboard/{{person.dashboardToken}}{{/if}}{{/if}}">Personal dashboard</button>
+  </nav>
+  <p class="dashboard-navigation-message" id="personal-dashboard-message" role="status" hidden></p>
+{{/unless}}
+
+{{#if submitted}}
+  {{#unless authenticated}}
+  <script>
+    (function () {
+      const performance = window.performance;
+      if (!performance || typeof performance.getEntriesByType !== 'function') {
+        return;
+      }
+
+      const navigation = performance.getEntriesByType('navigation')[0];
+      if (navigation && navigation.type === 'reload') {
+        document.getElementById('country-form').hidden = false;
+        document.getElementById('personal-dashboard-button').dataset.dashboardUrl = '';
+        document.getElementById('personal-dashboard-message').hidden = true;
+
+        const refreshedUrl = new URL(window.location.href);
+        refreshedUrl.searchParams.delete('person');
+        window.history.replaceState(null, '', refreshedUrl.pathname + refreshedUrl.search + refreshedUrl.hash);
+      }
+    })();
+  </script>
+  {{/unless}}
+{{/if}}
+
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script>
+  const countryForm = document.getElementById('country-form');
+  let submissionStarted = false;
+  if (countryForm) {
+    countryForm.addEventListener('submit', function (event) {
+      if (submissionStarted) {
+        event.preventDefault();
+        return;
+      }
+
+      submissionStarted = true;
+      const submitButton = countryForm.querySelector('button[type="submit"]');
+      if (submitButton) {
+        submitButton.disabled = true;
+      }
+    });
+  }
+
+  const globalDashboardButton = document.getElementById('global-dashboard-button');
+  const personalDashboardButton = document.getElementById('personal-dashboard-button');
+  const personalDashboardMessage = document.getElementById('personal-dashboard-message');
+  if (globalDashboardButton && personalDashboardButton && personalDashboardMessage) {
+    function showDashboard(name) {
+      const view = document.getElementById(name + '-dashboard-view');
+      const globalView = document.getElementById('global-dashboard-view');
+      if (!view || !globalView) {
+        return;
+      }
+
+      globalView.hidden = name !== 'global';
+      const personalView = document.getElementById('personal-dashboard-view');
+      if (personalView) {
+        personalView.hidden = name !== 'personal';
+      }
+      globalDashboardButton.setAttribute('aria-pressed', String(name === 'global'));
+      personalDashboardButton.setAttribute('aria-pressed', String(name === 'personal'));
+      personalDashboardMessage.hidden = true;
+
+      if (name === 'personal') {
+        document.dispatchEvent(new Event('personal-dashboard:show'));
+      }
+      view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    globalDashboardButton.addEventListener('click', function () {
+      showDashboard('global');
+    });
+    personalDashboardButton.addEventListener('click', function () {
+      const dashboardUrl = personalDashboardButton.dataset.dashboardUrl;
+      if (!dashboardUrl) {
+        personalDashboardMessage.textContent = 'Please submit form.';
+        personalDashboardMessage.hidden = false;
+        return;
+      }
+
+      showDashboard('personal');
+    });
+
+    function showPersonalDashboardFromHash() {
+      if (
+        window.location.hash === '#personal-dashboard-view' &&
+        personalDashboardButton.dataset.dashboardUrl
+      ) {
+        showDashboard('personal');
+      }
+    }
+    window.addEventListener('hashchange', showPersonalDashboardFromHash);
+    showPersonalDashboardFromHash();
+  }
+
   const countryCounts = {{{countryCountsJSON}}};
   const countryByCode = new Map(countryCounts.map(country => [country.code, country]));
   const agePicker = document.getElementById('age-picker');
@@ -170,6 +313,7 @@
       optionsList: document.getElementById('visited-country-options'),
       noMatches: document.getElementById('no-visited-country-matches'),
       selected: document.getElementById('selected-visited-countries'),
+      continentFilter: document.getElementById('visited-country-continent'),
       options: Array.from(document.querySelectorAll('#visited-country-options .country-option'))
     },
     {
@@ -181,6 +325,7 @@
       optionsList: document.getElementById('wanted-country-options'),
       noMatches: document.getElementById('no-wanted-country-matches'),
       selected: document.getElementById('selected-wanted-countries'),
+      continentFilter: document.getElementById('wanted-country-continent'),
       options: Array.from(document.querySelectorAll('#wanted-country-options .country-option'))
     }
   ];
@@ -226,6 +371,13 @@
   let countryFactsLoadError = false;
   let activeCountryFeature = null;
   let keepAgeInputFocused = false;
+  const countryGeographyPromise = fetch('/countries.geojson')
+    .then(function (response) {
+      if (!response.ok) {
+        throw new Error('Country geography request failed with status ' + response.status);
+      }
+      return response.json();
+    });
 
   function hideCountryFacts() {
     activeCountryFeature = null;
@@ -425,39 +577,44 @@
     ageInput.setAttribute('aria-expanded', 'false');
   }
 
-  ageInput.addEventListener('focus', openAgeOptions);
-  ageInput.addEventListener('click', openAgeOptions);
-  ageInput.addEventListener('input', filterAgeOptions);
-  ageInput.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') {
-      closeAgeOptions();
+  if (agePicker && ageInput && ageOptionsList && noAgeMatches) {
+    ageInput.addEventListener('focus', openAgeOptions);
+    ageInput.addEventListener('click', openAgeOptions);
+    ageInput.addEventListener('input', filterAgeOptions);
+    ageInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        closeAgeOptions();
+      }
+    });
+    for (const option of ageOptions) {
+      option.addEventListener('click', function () {
+        ageInput.value = option.dataset.age;
+        closeAgeOptions();
+        keepAgeInputFocused = true;
+        ageInput.focus();
+        keepAgeInputFocused = false;
+      });
     }
-  });
-  for (const option of ageOptions) {
-    option.addEventListener('click', function () {
-      ageInput.value = option.dataset.age;
-      closeAgeOptions();
-      keepAgeInputFocused = true;
-      ageInput.focus();
-      keepAgeInputFocused = false;
+    agePicker.addEventListener('focusout', function (event) {
+      if (
+        !keepAgeInputFocused &&
+        event.relatedTarget &&
+        event.relatedTarget !== document.body &&
+        !agePicker.contains(event.relatedTarget)
+      ) {
+        closeAgeOptions();
+      }
     });
   }
-  agePicker.addEventListener('focusout', function (event) {
-    if (
-      !keepAgeInputFocused &&
-      event.relatedTarget &&
-      event.relatedTarget !== document.body &&
-      !agePicker.contains(event.relatedTarget)
-    ) {
-      closeAgeOptions();
-    }
-  });
 
   function filterCountries(picker) {
     const query = picker.search.value.trim().toLowerCase();
+    const continent = picker.continentFilter.value;
     let visibleCount = 0;
     for (const option of picker.options) {
-      option.hidden = !option.dataset.countryName.toLowerCase().startsWith(query);
+      const matchesName = option.dataset.countryName.toLowerCase().startsWith(query);
+      const matchesContinent = !continent || option.dataset.continent === continent;
+      option.hidden = !matchesName || !matchesContinent;
       if (!option.hidden) {
         visibleCount++;
       }
@@ -506,7 +663,7 @@
   }
 
   document.addEventListener('click', function (event) {
-    if (!agePicker.contains(event.target)) {
+    if (agePicker && !agePicker.contains(event.target)) {
       closeAgeOptions();
     }
     for (const picker of countryPickers) {
@@ -524,6 +681,9 @@
       openCountryOptions(picker);
     });
     picker.search.addEventListener('input', function () {
+      filterCountries(picker);
+    });
+    picker.continentFilter.addEventListener('change', function () {
       filterCountries(picker);
     });
     picker.search.addEventListener('keydown', function (event) {
@@ -563,6 +723,34 @@
 
     updateSelection(picker);
   }
+
+  countryGeographyPromise
+    .then(function (world) {
+      const continentByCode = new Map();
+      for (const feature of world.features) {
+        const properties = feature.properties || {};
+        const code = [properties.ISO_A3, properties.ADM0_A3, properties.SOV_A3]
+          .find(candidate => countryByCode.has(candidate));
+        const continent = properties.CONTINENT === 'Seven seas (open ocean)'
+          ? properties.REGION_UN
+          : properties.CONTINENT;
+        if (code && continent) {
+          continentByCode.set(code, continent);
+        }
+      }
+
+      for (const picker of countryPickers) {
+        for (const option of picker.options) {
+          const checkbox = option.querySelector('input[name="' + picker.inputName + '"]');
+          option.dataset.continent = continentByCode.get(checkbox.value) || '';
+        }
+        picker.continentFilter.disabled = false;
+        filterCountries(picker);
+      }
+    })
+    .catch(function (error) {
+      console.error('Unable to load country continents for the country pickers.', error);
+    });
 
   if (!window.d3) {
     mapStatus.textContent = 'The map renderer could not be loaded. Check your connection and refresh.';
@@ -608,7 +796,7 @@
         console.error('Unable to load local country facts.', error);
       });
 
-    d3.json('/countries.geojson')
+    countryGeographyPromise
       .then(function (world) {
         const features = world.features
           .map(function (feature) {
@@ -700,7 +888,22 @@
   }
 </script>
 
-<section class="dashboard-page-section" id="dashboard" aria-labelledby="dashboard-heading">
-  {{> dashboard}}
-</section>
-{{> badges}}
+{{#unless addCountriesPage}}
+  <div class="dashboard-view" id="global-dashboard-view" data-dashboard-view="global">
+    <section class="dashboard-page-section" id="dashboard" aria-labelledby="dashboard-heading">
+      {{> dashboard}}
+    </section>
+    {{> badges}}
+  </div>
+  {{#if submitted}}
+    <section
+      class="dashboard-view"
+      id="personal-dashboard-view"
+      data-dashboard-view="personal"
+      aria-label="Personal dashboard"
+      hidden
+    >
+      {{> personal_dashboard}}
+    </section>
+  {{/if}}
+{{/unless}}

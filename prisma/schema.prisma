@@ -15,6 +15,9 @@ model Person {
   id              Int                  @id @default(autoincrement())
   name            String
   age             Int                  @default(16)
+  birthDate       DateTime?            @db.Date
+  email           String?              @unique
+  passwordHash    String?
   dashboardToken  String?              @unique
   createdAt       DateTime             @default(now())
   countries       PersonCountry[]

@@ -1,0 +1,510 @@
+<section class="personal-dashboard" aria-labelledby="personal-dashboard-heading">
+  {{#unless authenticated}}
+    {{#unless embeddedDashboard}}
+      <a class="return-home-link" href="/?person={{person.dashboardToken}}">Return to home</a>
+    {{/unless}}
+  {{/unless}}
+  <h1 id="personal-dashboard-heading">Welcome, {{person.name}}!</h1>
+  <p class="personal-dashboard-age">Age: {{person.age}}</p>
+
+  <div class="personal-dashboard-grid">
+    <section class="personal-dashboard-card" aria-labelledby="visited-heading">
+      <h2 id="visited-heading">Countries you've visited</h2>
+      <p class="personal-dashboard-count">{{person.countries.length}} countries</p>
+      <div class="personal-country-rotator" data-country-rotator>
+        {{#each person.countries}}
+          <article
+            class="personal-country-card personal-country-card-visited"
+            data-country-card
+            data-country-code="{{this.country.code}}"
+            data-visited-count="{{this.country._count.people}}"
+            data-wanted-count="{{this.country._count.wantedBy}}"
+            aria-labelledby="visited-country-name-{{@index}}"
+            {{#unless @first}}hidden{{/unless}}
+          >
+            <h3 id="visited-country-name-{{@index}}">{{this.country.name}}</h3>
+            <p
+              class="personal-country-facts-status"
+              data-country-facts-status
+              role="status"
+            >Loading country facts...</p>
+            <dl class="personal-country-facts" data-country-facts-list></dl>
+          </article>
+        {{else}}
+          <p class="personal-country-card-empty">No countries added yet.</p>
+        {{/each}}
+        <div
+          class="personal-country-controls"
+          data-country-controls
+          role="group"
+          aria-label="Visited country navigation"
+          hidden
+        >
+          <button type="button" data-country-step="-1" aria-label="Previous visited country">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+          </button>
+          <button type="button" data-country-step="1" aria-label="Next visited country">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </button>
+        </div>
+        <p class="personal-country-position" data-country-position aria-live="polite" hidden></p>
+      </div>
+    </section>
+
+    <section class="personal-dashboard-card" aria-labelledby="wanted-heading">
+      <h2 id="wanted-heading">Countries you'd like to visit</h2>
+      <p class="personal-dashboard-count">{{person.wantedCountries.length}} countries</p>
+      <div class="personal-country-rotator" data-country-rotator>
+        {{#each person.wantedCountries}}
+          <article
+            class="personal-country-card personal-country-card-wanted"
+            data-country-card
+            data-country-code="{{this.country.code}}"
+            data-visited-count="{{this.country._count.people}}"
+            data-wanted-count="{{this.country._count.wantedBy}}"
+            aria-labelledby="wanted-country-name-{{@index}}"
+            {{#unless @first}}hidden{{/unless}}
+          >
+            <h3 id="wanted-country-name-{{@index}}">{{this.country.name}}</h3>
+            <p
+              class="personal-country-facts-status"
+              data-country-facts-status
+              role="status"
+            >Loading country facts...</p>
+            <dl class="personal-country-facts" data-country-facts-list></dl>
+          </article>
+        {{else}}
+          <p class="personal-country-card-empty">No countries added yet.</p>
+        {{/each}}
+        <div
+          class="personal-country-controls"
+          data-country-controls
+          role="group"
+          aria-label="Countries to visit navigation"
+          hidden
+        >
+          <button type="button" data-country-step="-1" aria-label="Previous country you'd like to visit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+          </button>
+          <button type="button" data-country-step="1" aria-label="Next country you'd like to visit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </button>
+        </div>
+        <p class="personal-country-position" data-country-position aria-live="polite" hidden></p>
+      </div>
+    </section>
+  </div>
+
+  <section
+    class="badges-section personal-badges-section"
+    aria-labelledby="personal-badges-heading"
+    data-country-total="{{countryTotal}}"
+  >
+    <h2 id="personal-badges-heading">Badges you've earned</h2>
+    <p class="badges-summary" data-personal-badges-summary role="status" aria-live="polite">
+      Loading your badges...
+    </p>
+    <div class="badge-grid" data-personal-badge-grid aria-busy="true"></div>
+  </section>
+</section>
+
+{{#unless embeddedDashboard}}
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+{{/unless}}
+<script>
+  (function () {
+    const rotators = Array.from(document.querySelectorAll('[data-country-rotator]'));
+    const cards = rotators.reduce(function (allCards, rotator) {
+      return allCards.concat(Array.from(rotator.querySelectorAll('[data-country-card]')));
+    }, []);
+    const countryCodes = new Set(cards.map(card => card.dataset.countryCode));
+
+    function fetchJson(url) {
+      return fetch(url).then(function (response) {
+        if (!response.ok) {
+          throw new Error('Request for ' + url + ' failed with status ' + response.status);
+        }
+        return response.json();
+      });
+    }
+
+    function renderPersonalBadges() {
+      const badgeSection = document.querySelector('.personal-badges-section');
+      const badgeGrid = badgeSection.querySelector('[data-personal-badge-grid]');
+      const badgeSummary = badgeSection.querySelector('[data-personal-badges-summary]');
+      const visitedCards = Array.from(
+        document.querySelectorAll('.personal-country-card-visited')
+      );
+      const visitedCodes = new Set(visitedCards.map(card => card.dataset.countryCode));
+      const visitedCount = visitedCodes.size;
+      const totalCountries = Number(badgeSection.dataset.countryTotal);
+      let badgeCount = 0;
+
+      function addEarnedBadge(title, description) {
+        const card = document.createElement('article');
+        card.className = 'badge-card badge-card-unlocked';
+        const medallion = document.createElement('span');
+        medallion.className = 'badge-medallion';
+        medallion.setAttribute('aria-hidden', 'true');
+        medallion.textContent = '★';
+        const content = document.createElement('div');
+        const heading = document.createElement('h3');
+        heading.textContent = title;
+        const detail = document.createElement('p');
+        detail.textContent = description;
+        const state = document.createElement('span');
+        state.className = 'badge-state';
+        state.textContent = 'Unlocked';
+        content.append(heading, detail, state);
+        card.append(medallion, content);
+        badgeGrid.append(card);
+        badgeCount++;
+      }
+
+      const milestones = [
+        { title: 'First Steps', threshold: 1 },
+        { title: '5 Countries', threshold: 5 },
+        { title: '10 Countries', threshold: 10 },
+        { title: '25 Countries', threshold: 25 },
+        { title: '50 Countries', threshold: 50 },
+        { title: '100 Countries', threshold: 100 }
+      ];
+
+      for (const milestone of milestones) {
+        if (visitedCount >= milestone.threshold) {
+          addEarnedBadge(
+            milestone.title,
+            milestone.threshold === 1
+              ? 'Record your first country visit.'
+              : 'Visit ' + milestone.threshold + ' different countries.'
+          );
+        }
+      }
+
+      if (totalCountries > 0 && visitedCount === totalCountries) {
+        addEarnedBadge('World Explorer', 'Visit every destination in the country list.');
+      }
+
+      badgeGrid.setAttribute('aria-busy', 'true');
+      return fetchJson('/countries.geojson')
+        .then(function (world) {
+          const continentByCode = new Map();
+          for (const feature of world.features) {
+            const properties = feature.properties || {};
+            const code = [properties.ISO_A3, properties.ADM0_A3, properties.SOV_A3]
+              .find(candidate => visitedCodes.has(candidate));
+            const continent = properties.CONTINENT === 'Seven seas (open ocean)'
+              ? properties.REGION_UN
+              : properties.CONTINENT;
+            if (code && continent) {
+              continentByCode.set(code, continent);
+            }
+          }
+
+          const visitedContinents = new Set();
+          for (const code of visitedCodes) {
+            const continent = continentByCode.get(code);
+            if (!continent) {
+              throw new Error('No continent found for visited country ' + code + '.');
+            }
+            visitedContinents.add(continent);
+          }
+
+          const continentNames = [
+            'Africa',
+            'Asia',
+            'Europe',
+            'North America',
+            'Oceania',
+            'South America',
+            'Antarctica'
+          ];
+          for (const continent of continentNames) {
+            if (visitedContinents.has(continent)) {
+              addEarnedBadge(
+                continent,
+                continent === 'Antarctica'
+                  ? 'Record a visit to Antarctica.'
+                  : 'Record a visit to a country in ' + continent + '.'
+              );
+            }
+          }
+
+          if (continentNames.every(continent => visitedContinents.has(continent))) {
+            addEarnedBadge('Seven Continents', 'Visit a country on every continent.');
+          }
+
+          badgeSummary.textContent = badgeCount === 1
+            ? 'You have earned 1 badge.'
+            : 'You have earned ' + badgeCount + ' badges.';
+          if (badgeCount === 0) {
+            badgeSummary.textContent = 'No badges earned yet. Visit a country to earn your first badge.';
+          }
+          badgeGrid.setAttribute('aria-busy', 'false');
+        })
+        .catch(function (error) {
+          badgeSummary.textContent = badgeCount + (badgeCount === 1
+            ? ' badge earned. '
+            : ' badges earned. ') +
+            'Continent badges could not be loaded. Refresh the page to try again.';
+          badgeGrid.setAttribute('aria-busy', 'false');
+          console.error('Unable to load personal continent badges.', error);
+        });
+    }
+
+    function addFact(list, label, value) {
+      if (!value) {
+        return;
+      }
+
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const description = document.createElement('dd');
+      description.textContent = value;
+      list.append(term, description);
+    }
+
+    function setCountryCardImage(card, photo) {
+      const countryName = card.querySelector('h3').textContent;
+      const imageName = countryName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const countryImageUrl = '/images/countries/' + imageName + '.png';
+      const fallbackImageUrl = '/images/countries/backup.png';
+      const photoCredit = card.querySelector('.personal-country-photo-credit');
+      if (photoCredit) {
+        photoCredit.remove();
+      }
+
+      function loadImage(imageUrl, isUnsplashImage) {
+        const image = new Image();
+        image.onload = function () {
+          card.style.setProperty(
+            '--personal-country-image',
+            'url("' + imageUrl + '")'
+          );
+          if (isUnsplashImage && photo) {
+            const credit = document.createElement('p');
+            credit.className = 'personal-country-photo-credit';
+            const photographer = document.createElement('a');
+            photographer.href = photo.photographerUrl;
+            photographer.target = '_blank';
+            photographer.rel = 'noopener noreferrer';
+            photographer.textContent = photo.photographerName;
+            const unsplash = document.createElement('a');
+            unsplash.href = photo.unsplashUrl;
+            unsplash.target = '_blank';
+            unsplash.rel = 'noopener noreferrer';
+            unsplash.textContent = 'Unsplash';
+            credit.append('Photo by ', photographer, ' on ', unsplash);
+            card.append(credit);
+          }
+          updateRotatorHeight(card.closest('[data-country-rotator]'));
+        };
+        image.onerror = function () {
+          if (isUnsplashImage) {
+            loadImage(countryImageUrl, false);
+          } else if (imageUrl !== fallbackImageUrl) {
+            loadImage(fallbackImageUrl, false);
+          } else {
+            card.style.removeProperty('--personal-country-image');
+            console.error('Unable to load a country card background for ' + countryName + '.');
+          }
+        };
+        image.src = imageUrl;
+      }
+
+      if (photo && photo.imageUrl) {
+        loadImage(photo.imageUrl, true);
+      } else {
+        loadImage(countryImageUrl, false);
+      }
+    }
+
+    function renderCountryFacts(card, featureByCode, factsByCode) {
+      const code = card.dataset.countryCode;
+      const feature = featureByCode.get(code);
+      const facts = factsByCode[code] || {};
+      const status = card.querySelector('[data-country-facts-status]');
+      const list = card.querySelector('[data-country-facts-list]');
+
+      if (!feature) {
+        status.textContent = 'Facts for this country are not available.';
+        return;
+      }
+
+      const properties = feature.properties || {};
+      const continent = properties.CONTINENT === 'Seven seas (open ocean)'
+        ? properties.REGION_UN
+        : properties.CONTINENT;
+      const population = Number(properties.POP_EST);
+      const area = window.d3.geoArea(feature) * Math.pow(6371.0088, 2);
+      const languages = Array.isArray(facts.languages) ? facts.languages.join(', ') : '';
+      const currencies = Array.isArray(facts.currencies) ? facts.currencies.join(', ') : '';
+
+      addFact(list, 'Capital', facts.capital);
+      addFact(list, 'Continent', continent);
+      addFact(
+        list,
+        'Population estimate',
+        Number.isFinite(population) && population > 0
+          ? Math.round(population).toLocaleString() +
+            (properties.POP_YEAR ? ' (' + properties.POP_YEAR + ')' : '')
+          : ''
+      );
+      addFact(
+        list,
+        'Approx. area',
+        Number.isFinite(area) && area > 0 ? Math.round(area).toLocaleString() + ' km²' : ''
+      );
+      addFact(list, 'Native name', facts.nativeName);
+      addFact(list, 'Languages', languages);
+      addFact(list, 'Currencies', currencies);
+      const visitedCount = Number(card.dataset.visitedCount);
+      const wantedCount = Number(card.dataset.wantedCount);
+      addFact(
+        list,
+        'People who visited',
+        visitedCount.toLocaleString() + (visitedCount === 1 ? ' person' : ' people')
+      );
+      addFact(
+        list,
+        'People who want to visit',
+        wantedCount.toLocaleString() + (wantedCount === 1 ? ' person' : ' people')
+      );
+
+      const hasLocalFacts = facts.capital || facts.nativeName || languages || currencies;
+      status.hidden = Boolean(hasLocalFacts);
+      if (!hasLocalFacts) {
+        status.textContent = 'Some country facts are not available.';
+      }
+    }
+
+    function updateRotatorHeight(rotator) {
+      const activeCard = rotator.querySelector('.personal-country-card-current');
+      if (activeCard) {
+        rotator.style.height = Math.max(activeCard.offsetHeight + 36, 390) + 'px';
+      }
+    }
+
+    fetchJson('/country-images.json')
+      .then(function (manifest) {
+        const photos = manifest && manifest.photos ? manifest.photos : {};
+        cards.forEach(function (card) {
+          setCountryCardImage(card, photos[card.dataset.countryCode]);
+        });
+        rotators.forEach(updateRotatorHeight);
+      })
+      .catch(function (error) {
+        cards.forEach(function (card) {
+          setCountryCardImage(card, null);
+        });
+        console.error('Unable to load Unsplash country photos.', error);
+      });
+
+    for (const rotator of rotators) {
+      const countryCards = Array.from(rotator.querySelectorAll('[data-country-card]'));
+      const controls = rotator.querySelector('[data-country-controls]');
+      const position = rotator.querySelector('[data-country-position]');
+      if (countryCards.length === 0) {
+        continue;
+      }
+
+      let activeIndex = 0;
+
+      function showCountry(index) {
+        activeIndex = (index + countryCards.length) % countryCards.length;
+        countryCards.forEach(function (card, cardIndex) {
+          const offset = (cardIndex - activeIndex + countryCards.length) % countryCards.length;
+          let cardPosition = '';
+          if (offset === 0) {
+            cardPosition = 'current';
+          } else if (offset === 1) {
+            cardPosition = 'next';
+          } else if (offset === countryCards.length - 1 && countryCards.length > 2) {
+            cardPosition = 'back';
+          }
+
+          card.classList.remove(
+            'personal-country-card-current',
+            'personal-country-card-next',
+            'personal-country-card-back'
+          );
+          card.hidden = !cardPosition;
+          if (cardPosition) {
+            card.classList.add('personal-country-card-' + cardPosition);
+          }
+        });
+        position.textContent = (activeIndex + 1) + ' of ' + countryCards.length;
+        position.hidden = countryCards.length < 2;
+        updateRotatorHeight(rotator);
+      }
+
+      if (countryCards.length > 1) {
+        controls.hidden = false;
+        rotator.querySelectorAll('[data-country-step]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            showCountry(activeIndex + Number(button.dataset.countryStep));
+          });
+        });
+      }
+
+      showCountry(activeIndex);
+    }
+
+    renderPersonalBadges();
+
+    if (!cards.length) {
+      return;
+    }
+    if (!window.d3) {
+      const error = new Error('D3 could not be loaded.');
+      cards.forEach(function (card) {
+        const status = card.querySelector('[data-country-facts-status]');
+        status.textContent = 'Country facts could not be loaded. Check your connection and refresh.';
+        status.hidden = false;
+      });
+      rotators.forEach(updateRotatorHeight);
+      console.error('Unable to build personal country facts.', error);
+      return;
+    }
+
+    Promise.all([fetchJson('/countries.geojson'), fetchJson('/country-facts.json')])
+      .then(function (results) {
+        const world = results[0];
+        const factsByCode = results[1];
+        const featureByCode = new Map();
+        for (const feature of world.features) {
+          const properties = feature.properties || {};
+          const code = [properties.ISO_A3, properties.ADM0_A3, properties.SOV_A3]
+            .find(candidate => countryCodes.has(candidate));
+          if (code && !featureByCode.has(code)) {
+            featureByCode.set(code, feature);
+          }
+        }
+
+        cards.forEach(function (card) {
+          renderCountryFacts(card, featureByCode, factsByCode);
+        });
+        rotators.forEach(updateRotatorHeight);
+      })
+      .catch(function (error) {
+        cards.forEach(function (card) {
+          const status = card.querySelector('[data-country-facts-status]');
+          status.textContent = 'Country facts could not be loaded. Check your connection and refresh.';
+          status.hidden = false;
+        });
+        rotators.forEach(updateRotatorHeight);
+        console.error('Unable to load personal country facts.', error);
+      });
+
+    window.addEventListener('resize', function () {
+      rotators.forEach(updateRotatorHeight);
+    });
+
+    document.addEventListener('personal-dashboard:show', function () {
+      rotators.forEach(updateRotatorHeight);
+    });
+  })();
+</script>

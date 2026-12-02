@@ -1,0 +1,28 @@
+<section class="auth-page" aria-labelledby="signup-heading">
+  <div class="auth-card">
+    <h1 id="signup-heading">Create your account</h1>
+    <p>Start keeping track of the places you have visited and hope to explore.</p>
+    {{#if authMessage}}
+      <p class="home-auth-message" role="alert">{{authMessage}}</p>
+    {{/if}}
+    <form action="/signup" method="post">
+      <label for="signup-first-name">First name</label>
+      <input id="signup-first-name" name="firstName" type="text" maxlength="40" autocomplete="given-name" required>
+
+      <label for="signup-last-name">Last name</label>
+      <input id="signup-last-name" name="lastName" type="text" maxlength="40" autocomplete="family-name" required>
+
+      <label for="signup-email">Email</label>
+      <input id="signup-email" name="email" type="email" maxlength="254" autocomplete="email" required>
+
+      <label for="signup-birth-date">Birthday</label>
+      <input id="signup-birth-date" name="birthDate" type="date" max="{{today}}" autocomplete="bday" required>
+
+      <label for="signup-password">Password</label>
+      <input id="signup-password" name="password" type="password" maxlength="200" autocomplete="new-password" required>
+
+      <button type="submit">Create account</button>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+  </div>
+</section>

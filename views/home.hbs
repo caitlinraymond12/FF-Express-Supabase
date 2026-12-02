@@ -1,0 +1,30 @@
+<section class="home-about" aria-labelledby="about-heading">
+  <h1>Around the World</h1>
+  <h2>About</h2>
+  <p>
+    Around the World is a place to track where you've been and make a list of places of where you want to go. Create your own list of visited countries and future destinations, discover what the community is exploring, and get inspired by the places fellow travelers hope to see next. Continually update your profile to keep your dashboard up to date! 
+  </p>
+  
+  <h2>What we collect</h2>
+  <p>
+    We collect your name, email address, birthday, the countries you have visited, and the places you hope to visit. We use this information to build a community dashboard showing all the countries the people in your community have visited and hope to visit. We also include a breakdown of age so it is easy to see which communities prefer which countries. Additionally, your information is used to build a personal dashboard showing all the countries that you listed. You are able to update your information at any time, so you can continue to earn badges and expand your dashboard.  
+  </p>
+</section>
+
+{{#if currentUser}}
+  <section class="home-account-ready" aria-label="Your account">
+    <p>Welcome back, {{currentUser.name}}.</p>
+    <a class="home-primary-link" href="/account">Manage your countries</a>
+  </section>
+{{else}}
+  <section class="home-auth" id="account-access" aria-labelledby="account-access-heading">
+    <h2 id="account-access-heading">Start your travel story</h2>
+    {{#if authMessage}}
+      <p class="home-auth-message" role="alert">{{authMessage}}</p>
+    {{/if}}
+    <div class="home-auth-actions">
+      <a class="home-auth-button home-auth-button-light" href="/signup">Sign up</a>
+      <a class="home-auth-button home-auth-button-dark" href="/login">Log in</a>
+    </div>
+  </section>
+{{/if}}
